@@ -38,6 +38,12 @@ func run() -> void:
 	check(high > Gear.SOCK_DOME * 0.95, "Sock top is domed above the knee joint (%.3f)" % high)
 	check(top_r < 0.04, "No flat lid: the sock's top closes in a dome (radius %.3f m near the apex)" % top_r)
 	check(front + back > 0.010, "Shin-guard knee cap bulges forward (front %.3f vs back %.3f)" % [front, -back])
+	# No step at the front of the knee: the thigh sock swells over the joint
+	# to meet the knee cap (a 2 cm step read as a knob in a bend, 2026-12-12).
+	var thigh_front := -INF
+	for p in verts(Gear.sock_thigh(Color.TEAL)):
+		if absf(p.y) < 0.03: thigh_front = maxf(thigh_front, p.z)
+	check(thigh_front > front - 0.008, "Thigh sock meets the knee cap without a step (thigh front %.3f vs cap %.3f)" % [thigh_front, front])
 	# --- Skater: thigh sock in place through skating poses.
 	var v = load("res://scripts/skater_visual.gd").new()
 	root.add_child(v)

@@ -1300,7 +1300,13 @@ static func visor() -> ArrayMesh:
 ## plate is flatter and the calf fills out behind. Stripes come from the
 ## shader (limb_t = -y), so the dome (y > 0) stays plain.
 const SOCK_DOME := 0.17
-const SOCK_KNEECAP := 0.018
+const SOCK_KNEECAP := 0.014
+## Spread of the knee-cap bulge (fraction of the shin length). 0.11 with an
+## 0.018 cap read as a knob in a deep bend (2026-12-12).
+const SOCK_KNEECAP_SPREAD := 0.16
+## The thigh sock swells forward over the joint to meet the knee cap, so the
+## front of a bent knee is one surface instead of a 2 cm step with a crease.
+const SOCK_THIGH_CAP := 0.014
 const SOCK_CALF := 0.012
 const SOCK_RINGS := 30
 const SOCK_SIDES := 24
@@ -1309,7 +1315,7 @@ static func sock_radius(t: float, a: float) -> float:
 	var r := GearProfiles.curve(SOCK_RADII, clampf(t, 0.0, 1.0))
 	var front := maxf(sin(a), 0.0)
 	var back := maxf(-sin(a), 0.0)
-	var cap := exp(-pow((t - 0.04) / 0.11, 2.0)) * front * front
+	var cap := exp(-pow((t - 0.04) / SOCK_KNEECAP_SPREAD, 2.0)) * front * front
 	var calf := exp(-pow((t - 0.32) / 0.16, 2.0)) * back * back
 	var plate := smoothstep(0.12, 0.3, t) * (1.0 - smoothstep(0.75, 0.95, t)) * front * front * 0.006
 	return r + SOCK_KNEECAP * cap + SOCK_CALF * calf - plate
@@ -1355,7 +1361,9 @@ static func sock_thigh(kit: Color) -> ArrayMesh:
 		var cols := PackedColorArray()
 		for s in range(SOCK_SIDES):
 			var a := TAU * s / SOCK_SIDES
-			ring.append(Vector3(cos(a) * r0 * shrink, y, sin(a) * r0 * shrink))
+			var front := maxf(sin(a), 0.0)
+			var r := r0 + SOCK_THIGH_CAP * front * front * exp(-pow(y / 0.07, 2.0))
+			ring.append(Vector3(cos(a) * r * shrink, y, sin(a) * r * shrink))
 			cols.append(kit)
 		rings.append(ring)
 		ring_colors.append(cols)
