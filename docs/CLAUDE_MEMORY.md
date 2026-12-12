@@ -40,6 +40,8 @@ _Last updated: 2026-12-12 (cloud session, branch prototype/skating-puck-lab)._
   GOALIE_READ 0.18 s since 2026-11-26: 12 games (seeds 31-34, 61-68) =
   2.92 goals/team, .903 sv%, 30.2 SOG; its three 4-game batches read 3.88,
   1.75 and 3.12, so never tune on 4 games. 0.16 s gave 2.50 / .905 / 26.4.
+  With support spacing (2026-12-12, seeds 71-78, helper sessions): 3.00
+  goals/team, .895 sv%, 28.7 SOG over 8 games - on target.
 
 ## Open problems / next steps
 1. Stats on target with 0.18 s; SOG at the top edge (30.2) - watch it.
