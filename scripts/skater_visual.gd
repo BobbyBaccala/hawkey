@@ -1363,7 +1363,15 @@ func breezer_side_out(p: Vector3) -> float:
 		var out := (outward-axis*axis.dot(outward)).normalized()
 		var f := radial.normalized().dot(out) if radial.length() > 0.001 else 0.0
 		facing += f*(1.0-w if k == 0 else w)
-	return clampf(facing,0.0,1.0)
+	# Stored linear in the angle from the outward line, not as its cosine:
+	# a cosine threshold sits where the cosine is flat, so the coarse mesh's
+	# per-vertex values blended into a wobbling stripe edge (2026-12-12).
+	# 0.975 (the shader's and test_knee_sock's stripe edge) still means
+	# acos(0.975) = 12.8 deg, so the stripe keeps its width.
+	return clampf(1.0-acos(clampf(facing,-1.0,1.0))*STRIPE_PER_RAD,0.0,1.0)
+
+## Side-out drop per radian from the outward line (0.025 over acos(0.975)).
+const STRIPE_PER_RAD := 0.025/0.22408
 
 ## One welded, smooth-shaded surface holding the given triangles of an
 ## imported skinned mesh, with UVs from uv_of(rest point) and tangents.
