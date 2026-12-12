@@ -159,7 +159,13 @@ func check_save_replay(scene, r) -> void:
 	await back_to_play(scene)
 	# A big save long before the whistle is not replayed either.
 	r.big_save(1.0, 0.4)
-	for i in range(int((GoalReplay.SAVE_WINDOW + 0.5) * Engine.physics_ticks_per_second)): await physics_frame
+	# Age the save past the window on the replay's own clock instead of
+	# waiting it out in live CPU play: a real whistle (icing, offside, a
+	# cover) inside the wait rightly replayed the injected save while it was
+	# still fresh, and every later check failed after it (2026-12-12, after a
+	# CPU spacing change). The rule tested is the same.
+	r.clock += GoalReplay.SAVE_WINDOW + 0.5
+	await physics_frame
 	scene.match_state.phase = Phase.STOPPAGE
 	scene.match_state.phase_timer = 0.3
 	await physics_frame

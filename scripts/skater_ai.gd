@@ -336,6 +336,24 @@ static func open_spot(spot: Vector3, carrier: Vector3, opponents: Array) -> Vect
 ## `pos` to `target` crosses a goal frame (with a skater's clearance), return a
 ## waypoint just outside the post on the target's side; otherwise the target.
 ## A puck that died behind the net used to freeze the game: the chasers
+## Support spacing: a support skater's spot is moved out to SUPPORT_GAP from
+## any team-mate standing (or heading) there, along the line from that mate,
+## so two players never share a lane. Flow recorder 2026-12-12: team-mates
+## were < 2 m apart in 22-24% of open-play frames, ~70% of them on a loose
+## puck where every support player went for the same interception.
+const SUPPORT_GAP := 3.0
+static func spaced_target(target: Vector3, mates: Array) -> Vector3:
+	var t := Vector3(target.x, 0, target.z)
+	for _pass in range(2):
+		for m in mates:
+			var mp := Vector3(m.x, 0, m.z)
+			var d := t - mp
+			var dist := d.length()
+			if dist >= SUPPORT_GAP: continue
+			if dist < 0.05: d = Vector3(1, 0, 0)
+			t = mp + d.normalized() * SUPPORT_GAP
+	return t
+
 ## pressed into the back of the frame trying to reach it.
 const NET_HALF_X := 1.35      # post (0.92 m) plus a skater's clearance
 const NET_FRONT := 0.35       # in front of the goal line

@@ -1529,12 +1529,16 @@ func update_team_ai(delta: float) -> void:
 	# Chaser per team: the nearest skater allowed to chase (TeamTactics.may_chase:
 	# D don't chase into the offensive zone).
 	var nearest: Array[CharacterBody3D]=[null,null]
+	var second: Array[CharacterBody3D]=[null,null]   # the one support allowed to jump a loose puck too
 	for actor in skaters:
 		if not bool(actor.get_meta("eligible")) or bool(actor.get_meta("changing")) or is_hopping(actor): continue
 		var team:=body_team(actor)
 		if not TeamTactics.may_chase(int(actor.get_meta("slot")),attack_direction(team),puck.position): continue
 		if nearest[team]==null or actor.position.distance_squared_to(puck.position)<nearest[team].position.distance_squared_to(puck.position):
+			second[team]=nearest[team]
 			nearest[team]=actor
+		elif second[team]==null or actor.position.distance_squared_to(puck.position)<second[team].position.distance_squared_to(puck.position):
+			second[team]=actor
 	for actor in skaters:
 		if not bool(actor.get_meta("eligible")): continue
 		if human_controls(actor) and not bool(actor.get_meta("changing")) and not is_hopping(actor): continue
@@ -1662,9 +1666,11 @@ func update_team_ai(delta: float) -> void:
 					target=SkaterAI.mark_target(ai_coverage[team][actor],attack)
 				elif TeamTactics.is_defence(slot) and pa>-Arena.BLUE_LINE and pa<Arena.BLUE_LINE+2.0:
 					target=SkaterAI.gap_target(carrier.position,attack,TeamTactics.side_for(slot,attack))
-			else:
+			elif actor==second[team]:
 				var meet:=SkaterAI.intercept_point(puck.position,puck.linear_velocity,actor.position,8.0,0.6)
 				if meet!=Vector3.INF and puck.linear_velocity.length()>6.0: target=meet
+			# Keep the support spot clear of team-mates (SkaterAI.SUPPORT_GAP).
+			target=SkaterAI.spaced_target(target,team_mate_spots(actor,team,nearest[team]))
 		if rules.enabled and not changing and not is_hopping(actor):
 			target=onside_target(actor,team,attack,target)
 		# Around the nets, not into them (skater_ai.gd around_nets).
@@ -1689,6 +1695,17 @@ func update_team_ai(delta: float) -> void:
 		# Stick checks and hits (skater_ai.gd skill): a poke only works some of
 		# the time, and each skater gets one try every half second.
 		ai_defend(actor,team,delta)
+
+## Where the actor's team-mates are, for support spacing: everyone where he
+## stands, and the chaser also at the puck he is going for (supports kept
+## off his path crowded him on the way there).
+func team_mate_spots(actor: CharacterBody3D, team: int, chaser: CharacterBody3D) -> Array:
+	var out := []
+	for m in skaters:
+		if m==actor or body_team(m)!=team or not bool(m.get_meta("eligible")) or bool(m.get_meta("changing")): continue
+		out.append(m.position)
+		if m==chaser: out.append(puck.position)
+	return out
 
 ## CPUs and the blue line (rules_offside_icing.gd): on a delayed offside every
 ## attacker tags up; without the puck in the zone nobody goes in ahead of it;
