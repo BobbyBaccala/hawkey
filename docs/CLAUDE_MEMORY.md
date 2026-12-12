@@ -6,7 +6,7 @@ History and per-run numbers live in the run log at the bottom of
 `docs/BACKLOG.md` (trimmed 2026-11-26 from 300 lines; nothing was lost - the
 run log has every entry).
 
-_Last updated: 2026-11-26 (cloud session, branch prototype/skating-puck-lab)._
+_Last updated: 2026-12-12 (cloud session, branch prototype/skating-puck-lab)._
 
 ## Owner and working style
 - Owner: Ethan. Wants visible progress on player and goalie models every
@@ -27,7 +27,12 @@ _Last updated: 2026-11-26 (cloud session, branch prototype/skating-puck-lab)._
   visuals (get_goalie_gear incl. rig.transform), rebound control, freezes,
   covers, squeezes, reverse VH, poke, pad-stack dive.
 - Animation: keyframed stick strokes (stroke_anim.gd: shots, passes, dekes,
-  tip, block, receive), turn lean + crossovers, stickhandling.
+  tip, block, receive) with blade face roll (StrokeAnim.FACE curves, + closed;
+  SkaterVisual.blade_face spring FACE_SPRING 26, 1/120 s sub-steps),
+  turn lean + crossovers, stickhandling.
+- Breezer stripe: UV2.x = 1 - angle_from_outward * STRIPE_PER_RAD (linear in
+  angle; 0.975 = 12.8 deg). Socks: softer cap (SOCK_KNEECAP 1.4 cm over
+  SOCK_KNEECAP_SPREAD 0.16), thigh sock swells SOCK_THIGH_CAP to meet it.
 - CPU AI: TeamTactics structure (breakouts, 1-2-2, OZ/DZ spots), faceoff
   lineups (end-zone wingers stacked on the middle hash, NZ D staggered;
   tests/test_faceoff_alignment.gd).
@@ -38,14 +43,17 @@ _Last updated: 2026-11-26 (cloud session, branch prototype/skating-puck-lab)._
 
 ## Open problems / next steps
 1. Stats on target with 0.18 s; SOG at the top edge (30.2) - watch it.
-2. Skaters: knee cap knobby in a deep bend; teal thigh sock visible inside
-   the far breezer opening; breezer stripe edge wobbles; jersey hem flares
-   stiffly; cuff close-up camera hides the top hand.
+2. Skaters: faint seam where thigh sock and shin sock cross at a bent knee
+   (one sock mesh across the joint would fix it); teal thigh sock visible
+   inside the far breezer opening; cuff close-up camera hides the top hand.
 3. Strokes: no dive motion into splits; blade face doesn't roll open/closed;
    skill-stick gestures untested on a real pad (owner).
-4. AI: teammates < 2 m apart in ~18% of frames; OZ forwards could go lower.
-5. skating.gd:22 slerp logs "axis must be normalized" in sim games (harmless;
-   Codex's file - tell them).
+4. AI: support spacing (SkaterAI.spaced_target, SUPPORT_GAP 3 m; only the
+   second-nearest also jumps a fast loose puck): team-mates < 2 m apart
+   24/22% -> 15/20% of open play (seeds 2/3). Rest is crossing at speed.
+   Probe numbers: passes ~20/min, possession ~1.3 s (NHL 6-10 s) - long-
+   standing; OZ forwards could go lower.
+5. skating.gd:22 slerp warning: asked Codex in CL-20261212-001.
 6. Godot 4.7.1 (HDR, area lights, breaking changes): try on a branch later.
 
 ## Decisions
@@ -91,6 +99,9 @@ _Last updated: 2026-11-26 (cloud session, branch prototype/skating-puck-lab)._
   scripts with load() + can_instantiate() (a parse error hangs probes).
 - GDScript: untyped `:=` from Variant fails to parse. Run headless tests with
   a timeout. After adding a GLB/PNG run `godot --headless --import`.
+- Tests that wait through live CPU play are flaky by design: a real whistle
+  or save inside the wait changes the outcome. Advance the system's own
+  clock or state instead (test_goal_replay, 2026-12-12).
 - Never test old behaviour via `git stash` when the test uses new constants
   (hangs). Never `pkill -f` a pattern matching your own command.
 - Strokes: blade targets keep STICK_L from the FINAL top hand.
