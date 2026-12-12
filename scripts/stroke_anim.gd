@@ -225,6 +225,40 @@ static func body(kind: String, t: float) -> Dictionary:
 	return {"grip":_hermite(ts,grip,stops,t),"turn":_hermite(ts,turn,stops,t),"lean":_hermite(ts,lean,stops,t),
 		"bend":_hermite(ts,bend,stops,t),"hip":_hermite(ts,hip,stops,t)}
 
+## Blade face roll (rad about the blade's length axis) through each stroke,
+## as [t, angle] points on the same spline. + closes the blade (its top rolls
+## toward the target, the face over the puck), - opens it (face toward the
+## rafters). Real shooters roll the wrists: a wrister or snap closes on the
+## follow-through to keep the puck down, slap/one-timer windups open a
+## little and close after impact, a saucer pass or a backhand opens to lift,
+## a pass receiver cups the puck with a slightly closed blade, a toe drag
+## rolls the toe over the puck. Strokes not listed keep the blade square.
+## (Reference: EA NHL shot animations and broadcast slow motion.)
+const FACE := {
+	"wrist": [[0.0,0.0],[0.14,-0.12],[0.26,0.10],[0.40,0.45],[0.66,0.0]],
+	"snap": [[0.0,0.0],[0.08,-0.05],[0.16,0.15],[0.28,0.35],[0.50,0.0]],
+	"slap": [[0.0,0.0],[0.36,-0.18],[0.52,0.0],[0.68,0.25],[1.02,0.0]],
+	"one_timer": [[0.0,0.0],[0.16,-0.15],[0.27,0.0],[0.43,0.25],[0.76,0.0]],
+	"backhand": [[0.0,0.0],[0.15,0.10],[0.28,-0.15],[0.42,-0.50],[0.70,0.0]],
+	"pass": [[0.0,0.0],[0.13,0.05],[0.24,0.18],[0.44,0.0]],
+	"saucer": [[0.0,0.0],[0.07,-0.10],[0.13,-0.35],[0.26,-0.50],[0.48,0.0]],
+	"receive": [[0.0,0.0],[0.06,0.15],[0.22,0.25],[0.42,0.0]],
+	"deke_toe_drag": [[0.0,0.0],[0.15,0.20],[0.38,0.55],[0.60,0.0]],
+	"deke_fhbh": [[0.0,0.0],[0.12,0.30],[0.32,-0.30],[0.56,0.0]],
+}
+
+## Blade face roll of a stroke at time t (rad, + closed); 0 when the stroke
+## has no FACE curve or has ended.
+static func face(kind: String, t: float) -> float:
+	if not FACE.has(kind): return 0.0
+	var pts: Array = FACE[kind]
+	var ts := []
+	var vals := []
+	var stops := []
+	for p in pts:
+		ts.append(p[0]); vals.append(p[1]); stops.append(false)
+	return float(_hermite(ts,vals,stops,t))
+
 ## Blade heel for a top hand at `top` pointing along `dir`, stick length kept:
 ## a heel that would go below the ice lies on it at the full reach instead.
 static func heel_for(top: Vector3, dir: Vector3) -> Vector3:

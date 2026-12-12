@@ -26,6 +26,7 @@ func run() -> void:
 	settle(v)
 	check_dribble(v)
 	check_live_strokes(v)
+	check_blade_face(v)
 	check_hold_and_release(v)
 	v.queue_free()
 	await check_turning()
@@ -385,3 +386,63 @@ func check_receive() -> void:
 		max_back = maxf(max_back, z0 - v.blade_position.z)
 	check(max_back > 0.15, "Receiving: the blade gives back toward the body (%.2f m)" % max_back)
 	body.queue_free()
+
+
+## Blade face roll (StrokeAnim.FACE, SkaterVisual.blade_face): the wrists roll
+## the blade closed on a wrister's follow-through and open it to lift a saucer
+## or backhand; the roll turns the blade about its own length with the heel
+## fixed, eases in and out (no snap, even when a stroke is cut short) and is
+## square again at rest.
+func blade_roll(v) -> Array:
+	var f: float = v.blade_face
+	v.update_stick()
+	var rolled: Transform3D = v.stick_blade.transform
+	v.blade_face = 0.0
+	v.update_stick()
+	var flat: Transform3D = v.stick_blade.transform
+	v.blade_face = f
+	v.update_stick()
+	var x := rolled.basis.x.normalized()
+	var a := flat.basis.y.normalized()
+	var b := rolled.basis.y.normalized()
+	var ang := atan2(x.dot(a.cross(b)), a.dot(b))
+	var heel_r: Vector3 = rolled.origin - rolled.basis.x * v.stick_blade_length * 0.48
+	var heel_f: Vector3 = flat.origin - flat.basis.x * v.stick_blade_length * 0.48
+	return [ang, heel_r.distance_to(heel_f)]
+
+func check_blade_face(v) -> void:
+	for kind in StrokeAnim.FACE:
+		var pts: Array = StrokeAnim.FACE[kind]
+		check(absf(StrokeAnim.face(kind, 0.0)) < 0.001 and absf(StrokeAnim.face(kind, float(pts[pts.size() - 1][0]))) < 0.001, "%s blade face starts and ends square" % kind)
+	check(StrokeAnim.face("wrist", 0.40) > 0.3, "wrist shot rolls the blade closed on the follow-through (%.2f)" % StrokeAnim.face("wrist", 0.40))
+	check(StrokeAnim.face("saucer", 0.26) < -0.3, "saucer pass opens the blade (%.2f)" % StrokeAnim.face("saucer", 0.26))
+	check(StrokeAnim.face("backhand", 0.42) < -0.3, "backhand opens the blade to lift (%.2f)" % StrokeAnim.face("backhand", 0.42))
+	check(absf(StrokeAnim.face("tip", 0.1)) < 0.001, "strokes without a curve keep the blade square")
+	# Live: the drawn blade turns by the face angle about its length, heel fixed.
+	settle(v, 40)
+	v.play_stroke("wrist")
+	var peak := 0.0
+	var peak_roll := 0.0
+	var heel_move := 0.0
+	var worst := 0.0
+	var prev: float = v.blade_face
+	for f in range(int(0.40 * 120.0)):
+		v.animate(0.0, 1.0 / 120.0)
+		worst = maxf(worst, absf(v.blade_face - prev))
+		prev = v.blade_face
+	var r := blade_roll(v)
+	peak = v.blade_face
+	peak_roll = absf(float(r[0]))
+	heel_move = float(r[1])
+	check(peak > 0.25, "live wrist shot closes the blade (blade_face %.2f)" % peak)
+	check(absf(peak_roll - absf(peak)) < 0.02, "drawn blade turns by the face angle about its length (%.3f vs %.3f rad)" % [peak_roll, absf(peak)])
+	check(heel_move < 0.002, "blade heel stays put while it rolls (%.4f m)" % heel_move)
+	# Cut the stroke short with a stroke that has no curve: no snap back.
+	v.play_stroke("poke")
+	for f in range(60):
+		v.animate(0.0, 1.0 / 120.0)
+		worst = maxf(worst, absf(v.blade_face - prev))
+		prev = v.blade_face
+	check(worst < 0.06, "blade face changes smoothly, even when a stroke is cut short (largest step %.3f rad at 120 Hz)" % worst)
+	for f in range(120): v.animate(0.0, 1.0 / 120.0)
+	check(absf(v.blade_face) < 0.01, "blade face is square again at rest (%.3f)" % v.blade_face)

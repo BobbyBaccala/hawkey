@@ -2723,8 +2723,23 @@ func stroke_body() -> Dictionary:
 		for k in ["grip","turn","lean","bend","hip"]: raw[k] = lerp(stroke_from[k],raw[k],w)
 	return raw
 
+## Blade face roll now (rad, + closed toward the target): follows the
+## stroke's StrokeAnim.face() curve through a critically damped spring
+## (FACE_SPRING rad/s), so an interrupted stroke or a cross-fade never snaps
+## the blade - it starts and stops rolling from rest.
+var blade_face := 0.0
+var blade_face_v := 0.0
+const FACE_SPRING := 26.0
 func update_stroke(delta: float) -> void:
 	if goalie or referee: return
+	var face_target := StrokeAnim.face(stroke_kind,stroke_t) if stroke_kind != "" else 0.0
+	var w := FACE_SPRING
+	# Sub-steps of <= 1/120 s keep the explicit spring stable on a frame hitch.
+	var steps := maxi(1,ceili(delta*120.0))
+	var h := delta/steps
+	for i in range(steps):
+		blade_face_v += (w*w*(face_target-blade_face)-2.0*w*blade_face_v)*h
+		blade_face += blade_face_v*h
 	# The user's held shot: wind up and wait at the top until the release.
 	if shot_charge > 0.01 and charge_kind != "":
 		if not stroke_charging or stroke_kind != charge_kind:
@@ -3077,6 +3092,7 @@ func stick_heel_at(top: Vector3) -> Vector3:
 	if goalie: bottom = top+(bottom-top).limit_length(GOALIE_STICK_REACH)
 	return bottom
 
+var face_sign := 1.0
 func update_stick() -> void:
 	var top:=stick_grip()
 	var bottom:=stick_heel_at(top)
@@ -3099,6 +3115,11 @@ func update_stick() -> void:
 		# turns with the shaft instead of staying flat.
 		var stroke_lift := smoothstep(0.06,0.6,blade_position.y)*0.7
 		var blade_basis:=flat.slerp(Basis(Quaternion(Vector3.UP,lift_dir)).orthonormalized(),maxf(maxf(raised_stick,stick_carry),stroke_lift))
+		# Wrist roll: turn the blade about its own length (heel fixed) by
+		# blade_face; + closes it toward rig forward whichever hand shoots.
+		if absf(blade_face)>0.0001:
+			face_sign=1.0 if blade_basis.z.z>=0.0 else -1.0
+			blade_basis=blade_basis.rotated(blade_basis.x.normalized(),blade_face*face_sign)
 		blade_xf=Transform3D(blade_basis,bottom+blade_basis*Vector3(stick_blade_length*0.48,0,0))
 		bottom=blade_xf*StickModel.hosel_top(stick_blade_length)
 	var axis:=top-bottom
@@ -3110,6 +3131,8 @@ func update_stick() -> void:
 		var n_:=flat.z-up_*up_.dot(flat.z)
 		if n_.length_squared()>0.0001:
 			n_=n_.normalized()
+			# The shaft rolls with the wrists (blade_face) about its own axis.
+			if absf(blade_face)>0.0001: n_=n_.rotated(up_,blade_face*face_sign)
 			stick_shaft.basis=Basis(up_.cross(n_),up_,n_)
 	# A goalie's hand sits at the top of the paddle; the shaft runs on past it.
 	var beyond:=0.42 if goalie else 0.06
