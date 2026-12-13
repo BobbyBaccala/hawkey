@@ -178,9 +178,14 @@ func check_cpu_match() -> void:
 	# 90 s of live play (phase PLAY): a goal's celebration, replay and faceoff
 	# (~17 s) or an icing stoppage is not play, and counting it let one early
 	# goal decide whether the CPUs "passed enough". Capped at 4 minutes.
+	# Counted in physics ticks (120 Hz). Until 2026-12-13 this counted 60 per
+	# second, so "90 s" was 45 s of play; the window is now the real 90 s and
+	# every count threshold below is doubled with it (same rate per second of
+	# play), the longest-carry cap kept at its real 6 s.
+	var hz := Engine.physics_ticks_per_second
 	var play_frames := 0
-	for frame in range(60 * 240):
-		if play_frames >= 60 * 90: break
+	for frame in range(hz * 240):
+		if play_frames >= hz * 90: break
 		await physics_frame
 		if int(scene.match_state.phase) == 1: play_frames += 1
 		var c = scene.carrier
@@ -200,14 +205,14 @@ func check_cpu_match() -> void:
 	for team in range(2):
 		for r in scene.rosters[team]: cpu_shots += int(r.shots)
 	var passes: int = scene.passes_by_team[0] + scene.passes_by_team[1]
-	print("CPU 90 s: shots on goal ", scene.team_shots, " attempts ", cpu_shots, " passes ", scene.passes_by_team, " possession ", possession_frames, " zone entries ", zone_entries, " longest carry ", longest_carry / 60.0, " s  score ", scene.match_state.score)
-	check(cpu_shots >= 2, "CPUs take shots (%d)" % cpu_shots)
-	check(passes >= 8, "CPUs pass the puck (%d)" % passes)
-	check(int(scene.ai_log.get("pass_done", 0)) >= 3, "Passes get received (%s)" % str(scene.ai_log))
+	print("CPU 90 s: shots on goal ", scene.team_shots, " attempts ", cpu_shots, " passes ", scene.passes_by_team, " possession ", possession_frames, " zone entries ", zone_entries, " longest carry ", longest_carry / float(hz), " s  score ", scene.match_state.score)
+	check(cpu_shots >= 4, "CPUs take shots (%d in 90 s)" % cpu_shots)
+	check(passes >= 16, "CPUs pass the puck (%d in 90 s)" % passes)
+	check(int(scene.ai_log.get("pass_done", 0)) >= 6, "Passes get received (%s)" % str(scene.ai_log))
 	check(scene.passes_by_team[0] > 0 and scene.passes_by_team[1] > 0, "Both teams pass")
-	check(possession_frames[0] > 120 and possession_frames[1] > 120, "Both teams have the puck")
-	check(zone_entries[0] + zone_entries[1] >= 2, "Teams get into the offensive zone")
-	check(longest_carry < 60 * 12, "Nobody skates around with it for 12 s")
+	check(possession_frames[0] > 2 * hz and possession_frames[1] > 2 * hz, "Both teams have the puck")
+	check(zone_entries[0] + zone_entries[1] >= 4, "Teams get into the offensive zone")
+	check(longest_carry < hz * 6, "Nobody skates around with it for 6 s")
 	Match.play_spectate = false
 	scene.queue_free()
 	await process_frame
