@@ -46,9 +46,8 @@ func run() -> void:
 			for i in range(2):
 				var cuff: MeshInstance3D = v.skate_cuffs[i]
 				var cuff_rig: Transform3D = v.skates[i].transform * cuff.transform
-				# Sock bottom: where fit_limb ends the sock (local to the cuff).
-				var sock: MeshInstance3D = v.socks[i]
-				var sock_end: Vector3 = sock.transform * Vector3(0, -1, 0)
+				# Sock bottom: the skinned sock's end ring centre (local to the cuff).
+				var sock_end: Vector3 = v.sock_end_rig(i)
 				var local := cuff_rig.affine_inverse() * sock_end
 				var out := maxf(absf(local.x) - 0.05, 0.0) + maxf(absf(local.z) - 0.06, 0.0) + maxf(local.y - 0.13, 0.0) + maxf(-local.y, 0.0)
 				worst_sock = maxf(worst_sock, out)

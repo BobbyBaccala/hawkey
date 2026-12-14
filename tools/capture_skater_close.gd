@@ -3,7 +3,7 @@ extends SceneTree
 ## xvfb-run -a -s "-screen 0 1728x1080x24" godot --rendering-method gl_compatibility --rendering-driver opengl3 --resolution 1728x1080 --script tools/capture_skater_close.gd
 ## Writes /tmp/hawkey-skate-side.png, -skate-front.png, -stick.png, -full.png,
 ## -torso.png, -torso-back.png, -helmet.png, -glove.png, -front.png, -knee.png,
-## -knee-side.png, -cuff0.png, -cuff1.png
+## -knee-side.png, -knee-back.png, -cuff0.png, -cuff1.png
 ## (--out=<prefix> replaces /tmp/hawkey; --only=torso,glove renders just those
 ## shots - each Forward+ shot costs ~10-15 s on lavapipe).
 func _initialize() -> void: call_deferred("run")
@@ -65,6 +65,8 @@ func run() -> void:
 	# Knee / sock / breezer hem join: front three-quarter and side, low.
 	await shot(cam, Vector3(1.05, 0.62, 0.55), Vector3(0, 0.48, 0), 34, out + "-knee.png")
 	await shot(cam, Vector3(0.15, 0.6, 1.25), Vector3(0, 0.48, 0), 34, out + "-knee-side.png")
+	# Behind the knees (the crease where a skinned sock compresses).
+	await shot(cam, Vector3(-1.15, 0.55, 0.35), Vector3(0, 0.45, 0), 34, out + "-knee-back.png")
 	# Glove cuff and forearm join (both gloves).
 	for gi in range(visual.skater_gloves.size()):
 		var g: Vector3 = visual.skater_gloves[gi].global_position

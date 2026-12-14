@@ -263,7 +263,7 @@ var thigh_rises: Array[Node3D] = []
 var pant_legs: Array[MeshInstance3D] = []
 var socks: Array[MeshInstance3D] = []
 ## Sock above the knee (Gear.sock_thigh), up the thigh under the breezer hem.
-var sock_thighs: Array[MeshInstance3D] = []
+var sock_thighs: Array[MeshInstance3D] = []   # unused since 2026-12-14 (one skinned sock per leg)
 var push_blend := 0.0
 var push_rate := 0.0
 var posed_head := Vector3.ZERO
@@ -664,12 +664,13 @@ func _ready() -> void:
 			pant_legs.append(pants)
 		if not referee:
 			if not goalie:
-				var sock := add_mesh(rig,Gear.sock(kit,Color("#e4e8ea")))
+				# One skinned sock per leg, from under the breezer hem over the
+				# knee into the skate cuff (build_skinned_sock): the skeleton bends
+				# it at the knee, so there is no seam between a thigh piece and a
+				# shin piece (two rigid pieces showed a crease at a bent knee).
+				var sock := skinned_garment("Sock"+("L" if side>0.0 else "R"),build_skinned_sock(".L" if side>0.0 else ".R",kit))
 				sock.material_override=Kit.socks(kit,Color("#e4e8ea"))
 				socks.append(sock)
-				var sock_top := add_mesh(rig,Gear.sock_thigh(kit))
-				sock_top.material_override=sock.material_override
-				sock_thighs.append(sock_top)
 		var skate := Node3D.new()
 		rig.add_child(skate)
 		build_skate(skate)
@@ -1252,6 +1253,91 @@ func skinned_garment(name_: String, entry: Array) -> MeshInstance3D:
 	instance.skeleton = NodePath("..")
 	skeleton.add_child(instance)
 	return instance
+
+## One sock per leg as a skinned mesh in the skeleton's rest pose: from
+## Gear.SOCK_THIGH_LEN up the thigh (under the breezer hem) over the knee
+## and down the shin to SOCK_CUFF above the ankle (inside the skate cuff),
+## with the shin-guard radius profile (Gear.sock_radius: knee cap, flat shin
+## plate, calf) and the thigh swell (SOCK_THIGH_CAP). Weighted to the thigh
+## bone above the knee and the shin bone below, blended over SOCK_BLEND, so
+## the skeleton bends it as one surface. UV: x round the leg (0..1 from the
+## outside, front at 0.25), y = position down the shin as a fraction of its
+## length (the shader's stripe coordinate; negative up the thigh); UV2.y = 1
+## tells kit_gear.gdshader to take the rib and stripe coordinates from UV
+## (the skinned position moves with the pose). Built once per leg side.
+const SOCK_CUFF := 0.09        # m above the ankle where the sock ends in the cuff
+const SOCK_BLEND := Vector2(-0.08,0.08)   # m below / above the knee: shin -> thigh weight (wide, so a bend stretches the front over several rings)
+const SOCK_THIGH_RINGS := 8
+static var _sock_cache := {}
+func build_skinned_sock(sfx: String, kit_color: Color) -> Array:
+	var key := sfx+kit_color.to_html()
+	if _sock_cache.has(key): return _sock_cache[key]
+	var t_hip: Transform3D = rest["upperleg01"+sfx]
+	var t_knee: Transform3D = rest["lowerleg01"+sfx]
+	var hip := t_hip.origin
+	var knee := t_knee.origin
+	var ankle: Vector3 = (rest["foot"+sfx] as Transform3D).origin
+	var up_t := (hip-knee).normalized()
+	var down_s := (ankle-knee).normalized()
+	var shin_len := knee.distance_to(ankle)-SOCK_CUFF
+	var rings := []   # [center, up axis, h (m above knee, - below), t (shin 0..1 or -1), thigh height]
+	for k in range(SOCK_THIGH_RINGS,0,-1):
+		var h := Gear.SOCK_THIGH_LEN*float(k)/SOCK_THIGH_RINGS
+		rings.append([knee+up_t*h,up_t,h,-1.0])
+	for k in range(Gear.SOCK_RINGS):
+		var t := float(k)/(Gear.SOCK_RINGS-1)
+		rings.append([knee+down_s*t*shin_len,-down_s,-t*shin_len,t])
+	var st := SurfaceTool.new()
+	st.set_skin_weight_count(SurfaceTool.SKIN_4_WEIGHTS)
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := Gear.SOCK_SIDES
+	for ring in rings:
+		var c: Vector3 = ring[0]
+		var up: Vector3 = ring[1]
+		var h: float = ring[2]
+		var t: float = ring[3]
+		var fwd := (Vector3.BACK-up*up.dot(Vector3.BACK)).normalized()
+		var x_dir := up.cross(fwd)
+		var w := smoothstep(SOCK_BLEND.x,SOCK_BLEND.y,h)
+		for j in range(n+1):
+			var a := TAU*float(j%n)/n
+			var r: float
+			if t >= 0.0:
+				r = Gear.sock_radius(t,a)
+			else:
+				var front := maxf(sin(a),0.0)
+				r = lerpf(0.077,0.086,h/Gear.SOCK_THIGH_LEN)+Gear.SOCK_THIGH_CAP*front*front*exp(-pow(h/0.07,2.0))
+			st.set_uv(Vector2(float(j)/n,t if t >= 0.0 else -h/shin_len))
+			st.set_uv2(Vector2(0.0,1.0))
+			st.set_color(kit_color)
+			st.set_bones(PackedInt32Array([0,1,0,0]))
+			st.set_weights(PackedFloat32Array([w,1.0-w,0.0,0.0]))
+			st.add_vertex(c+(x_dir*cos(a)+fwd*sin(a))*r)
+	for k in range(rings.size()-1):
+		for j in range(n):
+			var a0 := k*(n+1)+j
+			var b0 := a0+n+1
+			st.add_index(a0); st.add_index(a0+1); st.add_index(b0)
+			st.add_index(a0+1); st.add_index(b0+1); st.add_index(b0)
+	st.generate_normals()
+	var mesh := st.commit()
+	var skin := Skin.new()
+	skin.add_named_bind("upperleg01"+sfx,t_hip.affine_inverse())
+	skin.add_named_bind("lowerleg01"+sfx,t_knee.affine_inverse())
+	_sock_cache[key] = [mesh,skin]
+	return [mesh,skin]
+
+## Posed (rig-space) point where the sock ends in the skate cuff: the bottom
+## ring's centre, carried by the shin bone (it has full shin weight).
+func sock_end_rig(i: int) -> Vector3:
+	var sfx := ".L" if i == 0 else ".R"
+	var t_knee: Transform3D = rest["lowerleg01"+sfx]
+	var knee := t_knee.origin
+	var ankle: Vector3 = (rest["foot"+sfx] as Transform3D).origin
+	var end_rest := knee+(ankle-knee).normalized()*(knee.distance_to(ankle)-SOCK_CUFF)
+	var bone := skeleton.find_bone("lowerleg01"+sfx)
+	var posed := skeleton.get_bone_global_pose(bone)*t_knee.affine_inverse()*end_rest
+	return rig.to_local(skeleton.to_global(posed))
 
 func build_mesh_jersey() -> void:
 	var parts: Dictionary = kit_garments()
@@ -2234,15 +2320,7 @@ func pose(speed: float, turn: float) -> void:
 			var on_leg:=Basis(foot_up.cross(toe_dir),foot_up,toe_dir)
 			skates[i].basis=Basis(skates[i].basis.get_rotation_quaternion().slerp(on_leg.get_rotation_quaternion(),tipped))
 			skates[i].position=ankle-skates[i].basis*Vector3(0,0.0525,0)
-		if socks.size()>i:
-			# Sock over the shin guard from the knee joint (domed knee cap) down
-			# into the skate cuff (cuff top ~0.15 m); the thigh part runs from the
-			# knee up under the breezer hem, so a bent knee shows no lid or gap.
-			fit_limb(socks[i],knee,ankle+cuff_axis(i,knee,ankle)*0.09,1.0)
-		if sock_thighs.size()>i:
-			var up_t:=(hip-knee).normalized()
-			var fwd_t:=(Vector3.BACK-up_t*up_t.dot(Vector3.BACK)).normalized()
-			sock_thighs[i].transform=Transform3D(Basis(up_t.cross(fwd_t),up_t,fwd_t),knee)
+		# Socks are skinned to the leg bones (build_skinned_sock): nothing to fit.
 		if skate_cuffs.size()>i:
 			# Cuff: +Y up the shin, +Z toward the toe, pivoting at the ankle.
 			var up_:=cuff_axis(i,knee,ankle)

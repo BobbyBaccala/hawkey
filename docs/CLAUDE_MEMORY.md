@@ -6,7 +6,7 @@ History and per-run numbers live in the run log at the bottom of
 `docs/BACKLOG.md` (trimmed 2026-11-26 from 300 lines; nothing was lost - the
 run log has every entry).
 
-_Last updated: 2026-12-12 (cloud session, branch prototype/skating-puck-lab)._
+_Last updated: 2026-12-14 (cloud session, branch prototype/skating-puck-lab)._
 
 ## Owner and working style
 - Owner: Ethan. Wants visible progress on player and goalie models every
@@ -30,6 +30,13 @@ _Last updated: 2026-12-12 (cloud session, branch prototype/skating-puck-lab)._
   tip, block, receive) with blade face roll (StrokeAnim.FACE curves, + closed;
   SkaterVisual.blade_face spring FACE_SPRING 26, 1/120 s sub-steps),
   turn lean + crossovers, stickhandling.
+- Socks (2026-12-14): ONE skinned mesh per leg (skater_visual.gd
+  build_skinned_sock, bound to upperleg01/lowerleg01, SOCK_BLEND +-8 cm,
+  thigh top SOCK_THIGH_LEN, ends SOCK_CUFF above the ankle; sock_end_rig()).
+  kit_gear.gdshader takes rib/stripe coords from UV when UV2.y = 1 (skinned
+  VERTEX moves with the pose). Gear.sock/sock_thigh only for export_gear.gd.
+  A deep bend folds ~1-2% of faces behind the knee, hidden under the breezer
+  (test_knee_sock limits it to the back, < 3%).
 - Breezer stripe: UV2.x = 1 - angle_from_outward * STRIPE_PER_RAD (linear in
   angle; 0.975 = 12.8 deg). Socks: softer cap (SOCK_KNEECAP 1.4 cm over
   SOCK_KNEECAP_SPREAD 0.16), thigh sock swells SOCK_THIGH_CAP to meet it.
@@ -45,9 +52,8 @@ _Last updated: 2026-12-12 (cloud session, branch prototype/skating-puck-lab)._
 
 ## Open problems / next steps
 1. Stats on target with 0.18 s; SOG at the top edge (30.2) - watch it.
-2. Skaters: faint seam where thigh sock and shin sock cross at a bent knee
-   (one sock mesh across the joint would fix it); teal thigh sock visible
-   inside the far breezer opening; cuff close-up camera hides the top hand.
+2. Skaters: teal sock visible inside the far breezer opening; cuff close-up
+   camera hides the top hand. (Knee seam fixed 2026-12-14: one skinned sock.)
 3. Strokes: no dive motion into splits; blade face doesn't roll open/closed;
    skill-stick gestures untested on a real pad (owner).
 4. AI: support spacing (SkaterAI.spaced_target, SUPPORT_GAP 3 m; only the

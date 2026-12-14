@@ -55,6 +55,14 @@ void vertex() {
 	obj_pos = VERTEX * sc;
 	obj_n = NORMAL;
 	limb_t = -VERTEX.y;
+	if (sock_stripes && UV2.y > 0.5) {
+		// Skinned sock (skater_visual.gd build_skinned_sock): VERTEX moves with
+		// the pose, so ribs and stripes come from UV - round the leg and down
+		// the shin (fraction of its length) - on a rest-shaped cylinder.
+		float a = UV.x * 6.2831853;
+		obj_pos = vec3(cos(a) * 0.075, -UV.y * 0.42, sin(a) * 0.075);
+		limb_t = UV.y;
+	}
 }
 
 // pow() of a negative base is NaN on some drivers (lavapipe/Vulkan here), and
